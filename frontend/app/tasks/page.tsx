@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -21,12 +21,17 @@ import {
   type Task,
   type TaskStatus,
   type TaskPriority,
+  type TeamMember,
 } from "@/lib/tasks";
 
 import { initialProjects } from "@/lib/projects";
+import { getStoredMembers } from "@/lib/team-storage";
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
+
+  const [members, setMembers] = useState<TeamMember[]>(initialMembers);
+  const [membersLoaded, setMembersLoaded] = useState(false);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -36,9 +41,26 @@ export default function TasksPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
+  // Cargar integrantes compartidos desde localStorage.
+  useEffect(() => {
+    const storedMembers = getStoredMembers();
+
+    setMembers(storedMembers);
+    setMembersLoaded(true);
+  }, []);
+
   // Solo mostrar proyectos que no estén archivados.
   const activeProjects = initialProjects.filter(
     (project) => !project.archived
+  );
+
+  // Mostrar integrantes activos para asignaciones nuevas.
+  // Si editamos una tarea, conservamos su integrante actual,
+  // aunque esté inactivo.
+  const assignableMembers = members.filter(
+    (member) =>
+      member.status === "ACTIVE" ||
+      member.id === editingTask?.assignedUserId
   );
 
   // Filtrar tareas según los criterios seleccionados.
@@ -277,7 +299,7 @@ export default function TasksPage() {
                   key={task.id}
                   task={task}
                   projectName={project?.name ?? "Proyecto desconocido"}
-                  members={initialMembers}
+                  members={members}
                   onEdit={handleEditTask}
                   onStatusChange={handleStatusChange}
                 />
@@ -303,7 +325,7 @@ export default function TasksPage() {
           <TaskForm
             key={editingTask?.id ?? "new-task"}
             task={editingTask}
-            members={initialMembers}
+            members={assignableMembers}
             projects={activeProjects.map((project) => ({
               id: project.id,
               name: project.name,

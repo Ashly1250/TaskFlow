@@ -1,7 +1,10 @@
 
 "use client";
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  getStoredMembers,
+  saveStoredMembers,
+} from "@/lib/team-storage";
 import {
   Plus,
   Search,
@@ -22,6 +25,7 @@ import {
 
 export default function TeamPage() {
   const [members, setMembers] = useState<TeamMember[]>(initialMembers);
+  const [membersLoaded, setMembersLoaded] = useState(false);
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
@@ -30,6 +34,20 @@ export default function TeamPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
 
+  // Cargar integrantes al entrar a la página.
+  useEffect(() => {
+    const storedMembers = getStoredMembers();
+
+    setMembers(storedMembers);
+    setMembersLoaded(true);
+  }, []);
+
+  // Guardar integrantes cada vez que cambien.
+  useEffect(() => {
+    if (!membersLoaded) return;
+
+    saveStoredMembers(members);
+  }, [members, membersLoaded]);
   // Filtrar integrantes.
   const filteredMembers = useMemo(() => {
     return members.filter((member) => {
