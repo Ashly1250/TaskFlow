@@ -1,6 +1,9 @@
 
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
 import {
   LayoutDashboard,
   FolderKanban,
@@ -13,13 +16,15 @@ import {
 } from "lucide-react";
 
 const menuItems = [
-  { label: "Dashboard", icon: LayoutDashboard, active: true },
-  { label: "Proyectos", icon: FolderKanban, active: false },
-  { label: "Mis tareas", icon: CheckSquare, active: false },
-  { label: "Equipo", icon: Users, active: false },
+  { label: "Dashboard", icon: LayoutDashboard, href: "/" },
+  { label: "Proyectos", icon: FolderKanban, href: "/projects" },
+  { label: "Mis tareas", icon: CheckSquare, href: "/tasks" },
+  { label: "Equipo", icon: Users, href: "/team" },
 ];
 
 export default function Sidebar() {
+  const pathname = usePathname();
+
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -43,28 +48,32 @@ export default function Sidebar() {
         <nav className="navigation">
           {menuItems.map((item) => {
             const Icon = item.icon;
+            const active = pathname === item.href;
 
             return (
-              <a
-                key={item.label}
-                href="#"
-                className={`nav-link ${item.active ? "active" : ""}`}
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`nav-link ${active ? "active" : ""}`}
               >
                 <Icon size={19} />
                 <span>{item.label}</span>
-              </a>
+              </Link>
             );
           })}
         </nav>
       </div>
 
       <div className="sidebar-bottom">
-        <a href="#" className="nav-link">
+        <Link
+          href="/settings"
+          className={`nav-link ${pathname === "/settings" ? "active" : ""}`}
+        >
           <Settings size={19} />
           <span>Configuración</span>
-        </a>
+        </Link>
 
-        <a href="#" className="nav-link">
+        <a href="mailto:soporte@taskflow.com" className="nav-link">
           <HelpCircle size={19} />
           <span>Ayuda</span>
         </a>
