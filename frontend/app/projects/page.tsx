@@ -1,23 +1,45 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, FolderKanban, Archive, X } from "lucide-react";
 
 import Sidebar from "@/components/layout/Sidebar";
 import ProjectCard from "@/components/projects/ProjectCard";
 import ProjectForm from "@/components/projects/ProjectForm";
 
-import { initialProjects, Project } from "@/lib/projects";
+import { type Project } from "@/lib/projects";
+import {
+  getStoredProjects,
+  saveStoredProjects,
+} from "@/lib/projects-storage";
 
 export default function ProjectsPage() {
-  const [projects, setProjects] = useState<Project[]>(initialProjects);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsLoaded, setProjectsLoaded] = useState(false);
+
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("Todos");
   const [showArchived, setShowArchived] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
 
+  // Cargar proyectos guardados al entrar a la página.
+  useEffect(() => {
+    const storedProjects = getStoredProjects();
+
+    setProjects(storedProjects);
+    setProjectsLoaded(true);
+  }, []);
+
+  // Guardar los proyectos cada vez que cambien.
+  useEffect(() => {
+    if (!projectsLoaded) return;
+
+    saveStoredProjects(projects);
+  }, [projects, projectsLoaded]);
+
+  // Filtrar proyectos por búsqueda, estado y archivado.
   const visibleProjects = useMemo(() => {
     return projects.filter((project) => {
       const matchesSearch =
@@ -35,6 +57,7 @@ export default function ProjectsPage() {
     });
   }, [projects, search, filter, showArchived]);
 
+  // Crear o editar un proyecto.
   function saveProject(data: Omit<Project, "id" | "archived">) {
     if (editingProject) {
       setProjects((current) =>
@@ -58,6 +81,7 @@ export default function ProjectsPage() {
     setEditingProject(null);
   }
 
+  // Archivar o restaurar un proyecto.
   function archiveProject(id: number) {
     const project = projects.find((item) => item.id === id);
 
@@ -78,11 +102,13 @@ export default function ProjectsPage() {
     );
   }
 
+  // Abrir formulario de edición.
   function openEdit(project: Project) {
     setEditingProject(project);
     setShowForm(true);
   }
 
+  // Abrir formulario de creación.
   function openCreate() {
     setEditingProject(null);
     setShowForm(true);
@@ -119,6 +145,7 @@ export default function ProjectsPage() {
             )}
           </section>
 
+          {/* Estadísticas */}
           <section className="project-summary">
             <article className="project-summary-card">
               <div className="stat-icon purple-bg">
@@ -136,7 +163,13 @@ export default function ProjectsPage() {
               </div>
               <div>
                 <span>Proyectos activos</span>
-                <h2>{projects.filter((p) => !p.archived && p.status === "Activo").length}</h2>
+                <h2>
+                  {
+                    projects.filter(
+                      (p) => !p.archived && p.status === "Activo"
+                    ).length
+                  }
+                </h2>
               </div>
             </article>
 
@@ -151,17 +184,23 @@ export default function ProjectsPage() {
             </article>
           </section>
 
+          {/* Búsqueda y filtros */}
           <section className="projects-toolbar">
             <div className="project-search">
               <Search size={18} />
+
               <input
                 type="search"
                 placeholder="Buscar proyectos..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+
               {search && (
-                <button onClick={() => setSearch("")} aria-label="Limpiar búsqueda">
+                <button
+                  onClick={() => setSearch("")}
+                  aria-label="Limpiar búsqueda"
+                >
                   <X size={16} />
                 </button>
               )}
@@ -187,6 +226,7 @@ export default function ProjectsPage() {
             </button>
           </section>
 
+          {/* Listado de proyectos */}
           <section className="projects-grid">
             {visibleProjects.length > 0 ? (
               visibleProjects.map((project) => (
@@ -204,6 +244,7 @@ export default function ProjectsPage() {
                 <p>
                   Prueba con otra búsqueda o crea un nuevo proyecto.
                 </p>
+
                 {showArchived && (
                   <button
                     className="secondary-button"
@@ -218,6 +259,7 @@ export default function ProjectsPage() {
         </div>
       </main>
 
+      {/* Formulario de creación y edición */}
       {showForm && (
         <ProjectForm
           key={editingProject?.id ?? "new-project"}

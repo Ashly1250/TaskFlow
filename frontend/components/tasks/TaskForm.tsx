@@ -39,7 +39,9 @@ export default function TaskForm({
     String(task?.projectId ?? "")
   );
   const [assignedUserId, setAssignedUserId] = useState(
-    task?.assignedUserId ? String(task.assignedUserId) : ""
+    task?.assignedUserId != null
+      ? String(task.assignedUserId)
+      : ""
   );
   const [status, setStatus] = useState<TaskStatus>(
     task?.status ?? "PENDING"
@@ -48,17 +50,81 @@ export default function TaskForm({
     task?.priority ?? "MEDIUM"
   );
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
+  const [error, setError] = useState("");
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError("");
 
+    // Validar título.
+    const cleanTitle = title.trim();
+
+    if (cleanTitle.length < 3 || cleanTitle.length > 80) {
+      setError("El título debe tener entre 3 y 80 caracteres.");
+      return;
+    }
+
+    // Validar descripción.
+    const cleanDescription = description.trim();
+
+    if (cleanDescription.length > 300) {
+      setError("La descripción no puede superar los 300 caracteres.");
+      return;
+    }
+
+    // Validar proyecto.
+    const selectedProjectId = Number(projectId);
+
+    const selectedProject = projects.find(
+      (project) => project.id === selectedProjectId
+    );
+
+    if (!projectId || !selectedProject) {
+      setError("Debes seleccionar un proyecto válido.");
+      return;
+    }
+
+    // Validar responsable.
+    let selectedUserId: number | null = null;
+
+    if (assignedUserId !== "") {
+      selectedUserId = Number(assignedUserId);
+
+      const selectedMember = members.find(
+        (member) =>
+          member.id === selectedUserId &&
+          (member.status === "ACTIVE" ||
+            member.id === task?.assignedUserId)
+      );
+
+      if (!selectedMember) {
+        setError("El responsable seleccionado no está disponible.");
+        return;
+      }
+    }
+
+    // Validar fecha.
+    if (!dueDate) {
+      setError("Debes seleccionar una fecha límite.");
+      return;
+    }
+
+    const selectedDate = new Date(`${dueDate}T00:00:00`);
+
+    if (
+      Number.isNaN(selectedDate.getTime()) ||
+      selectedDate.toISOString().slice(0, 10) !== dueDate
+    ) {
+      setError("La fecha seleccionada no es válida.");
+      return;
+    }
+
+    // Guardar tarea.
     onSave({
-      title: title.trim(),
-      description: description.trim(),
-      projectId: Number(projectId),
-      assignedUserId: assignedUserId
-        ? Number(assignedUserId)
-        : null,
+      title: cleanTitle,
+      description: cleanDescription,
+      projectId: selectedProjectId,
+      assignedUserId: selectedUserId,
       status,
       priority,
       dueDate,
@@ -84,8 +150,14 @@ export default function TaskForm({
           </button>
         </div>
 
+        {error && (
+          <div className="form-error" role="alert">
+            {error}
+          </div>
+        )}
+
         <div className="form-group">
-          <label htmlFor="task-title">Nombre de la tarea</label>
+          <label htmlFor="task-title">Nombre de la tarea *</label>
           <input
             id="task-title"
             type="text"
@@ -111,7 +183,7 @@ export default function TaskForm({
         </div>
 
         <div className="form-group">
-          <label htmlFor="task-project">Proyecto</label>
+          <label htmlFor="task-project">Proyecto *</label>
           <select
             id="task-project"
             value={projectId}
@@ -138,9 +210,11 @@ export default function TaskForm({
               }
             >
               <option value="">Sin asignar</option>
+
               {members.map((member) => (
                 <option key={member.id} value={member.id}>
                   {member.name}
+                  {member.status === "INACTIVE" ? " (Inactivo)" : ""}
                 </option>
               ))}
             </select>
@@ -179,7 +253,7 @@ export default function TaskForm({
           </div>
 
           <div className="form-group">
-            <label htmlFor="task-date">Fecha límite</label>
+            <label htmlFor="task-date">Fecha límite *</label>
             <input
               id="task-date"
               type="date"

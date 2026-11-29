@@ -16,15 +16,10 @@ import {
 import Sidebar from "@/components/layout/Sidebar";
 import MemberCard from "@/components/team/MemberCard";
 import MemberForm from "@/components/team/MemberForm";
-
-import {
-  initialMembers,
-  type TeamMember,
-  type TeamRole,
-} from "@/lib/tasks";
+import type { TeamMember } from "@/lib/tasks";
 
 export default function TeamPage() {
-  const [members, setMembers] = useState<TeamMember[]>(initialMembers);
+  const [members, setMembers] = useState<TeamMember[]>([]);  
   const [membersLoaded, setMembersLoaded] = useState(false);
 
   const [search, setSearch] = useState("");
@@ -76,6 +71,7 @@ export default function TeamPage() {
 
   // Abrir formulario para agregar.
   function handleNewMember() {
+    if (!membersLoaded) return;
     setEditingMember(null);
     setShowForm(true);
   }
@@ -225,6 +221,7 @@ export default function TeamPage() {
               type="button"
               className="primary-button"
               onClick={handleNewMember}
+              disabled={!membersLoaded}
             >
               <Plus size={17} />
               Nuevo integrante
@@ -257,13 +254,13 @@ export default function TeamPage() {
 
       {/* Formulario modal */}
       {showForm && (
-  <MemberForm
-    key={editingMember?.id ?? "new-member"}
-    member={editingMember}
-    onSave={handleSaveMember}
-    onCancel={handleCancelForm}
-  />
-)}
+        <MemberForm
+          member={editingMember}
+          members={members}
+          onSave={handleSaveMember}
+          onCancel={handleCancelForm}
+        />
+      )}
     </div>
   );
 }

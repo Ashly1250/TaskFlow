@@ -20,22 +20,83 @@ export default function ProjectForm({
   const [category, setCategory] = useState(project?.category ?? "Desarrollo");
   const [dueDate, setDueDate] = useState(project?.dueDate ?? "");
   const [progress, setProgress] = useState(project?.progress ?? 0);
-  const [members, setMembers] = useState(project?.members.join(", ") ?? "AM");
+  const [members, setMembers] = useState(
+    project?.members.join(", ") ?? "AM"
+  );
+  const [error, setError] = useState("");
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError("");
+
+    // Validar nombre.
+    const cleanName = name.trim();
+
+    if (cleanName.length < 3 || cleanName.length > 60) {
+      setError("El nombre debe tener entre 3 y 60 caracteres.");
+      return;
+    }
+
+    // Validar descripción.
+    const cleanDescription = description.trim();
+
+    if (cleanDescription.length < 5 || cleanDescription.length > 250) {
+      setError("La descripción debe tener entre 5 y 250 caracteres.");
+      return;
+    }
+
+    // Validar fecha.
+    if (!dueDate) {
+      setError("Debes seleccionar una fecha de entrega.");
+      return;
+    }
+
+    const selectedDate = new Date(`${dueDate}T00:00:00`);
+    const currentDate = new Date();
+    currentDate.setHours(0, 0, 0, 0);
+
+    if (Number.isNaN(selectedDate.getTime())) {
+      setError("La fecha de entrega no es válida.");
+      return;
+    }
+
+    if (selectedDate < currentDate && !project) {
+      setError("La fecha de entrega no puede estar en el pasado.");
+      return;
+    }
+
+    // Validar progreso.
+    if (!Number.isInteger(progress) || progress < 0 || progress > 100) {
+      setError("El progreso debe ser un número entero entre 0 y 100.");
+      return;
+    }
+
+    // Limpiar y eliminar integrantes repetidos.
+    const cleanMembers = [
+      ...new Set(
+        members
+          .split(",")
+          .map((member) => member.trim().toUpperCase())
+          .filter(Boolean)
+      ),
+    ];
+
+    // Determinar estado según progreso.
+    const status =
+      progress === 100
+        ? "Completado"
+        : project?.status === "En pausa"
+          ? "En pausa"
+          : "Activo";
 
     onSave({
-      name: name.trim(),
-      description: description.trim(),
+      name: cleanName,
+      description: cleanDescription,
       category,
       dueDate,
       progress,
-      members: members
-        .split(",")
-        .map((member) => member.trim().toUpperCase())
-        .filter(Boolean),
-      status: progress === 100 ? "Completado" : project?.status === "En pausa" ? "En pausa" : "Activo",
+      members: cleanMembers,
+      status,
     });
   }
 
@@ -48,10 +109,21 @@ export default function ProjectForm({
             <p>Completa la información del proyecto.</p>
           </div>
 
-          <button type="button" className="form-close" onClick={onCancel}>
+          <button
+            type="button"
+            className="form-close"
+            onClick={onCancel}
+            aria-label="Cerrar formulario"
+          >
             ×
           </button>
         </div>
+
+        {error && (
+          <div className="form-error" role="alert">
+            {error}
+          </div>
+        )}
 
         <label>
           Nombre del proyecto *
@@ -109,6 +181,7 @@ export default function ProjectForm({
               type="number"
               min="0"
               max="100"
+              step="1"
               value={progress}
               onChange={(e) => setProgress(Number(e.target.value))}
               required
@@ -126,7 +199,11 @@ export default function ProjectForm({
         </label>
 
         <div className="form-actions">
-          <button type="button" className="secondary-button" onClick={onCancel}>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={onCancel}
+          >
             Cancelar
           </button>
 

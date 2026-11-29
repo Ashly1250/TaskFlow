@@ -8,6 +8,7 @@ import type { TeamMember, TeamRole } from "@/lib/tasks";
 
 type MemberFormProps = {
   member?: TeamMember | null;
+  members?: TeamMember[];
   onSave: (data: Omit<TeamMember, "id">) => void;
   onCancel: () => void;
 };
@@ -23,6 +24,7 @@ function getInitials(name: string) {
 
 export default function MemberForm({
   member,
+  members = [],
   onSave,
   onCancel,
 }: MemberFormProps) {
@@ -34,12 +36,54 @@ export default function MemberForm({
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">(
     member?.status ?? "ACTIVE"
   );
+  const [error, setError] = useState("");
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError("");
 
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
+
+    // Validar nombre
+    if (cleanName.length < 3 || cleanName.length > 60) {
+      setError("El nombre debe tener entre 3 y 60 caracteres.");
+      return;
+    }
+
+    const validName = /^[\p{L}\p{M}]+(?:[ '-][\p{L}\p{M}]+)*$/u;
+
+    if (!validName.test(cleanName)) {
+      setError(
+        "El nombre solo puede contener letras, espacios, apóstrofes o guiones."
+      );
+      return;
+    }
+
+    // Validar correo
+    if (cleanEmail.length > 100) {
+      setError("El correo no puede superar los 100 caracteres.");
+      return;
+    }
+
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!validEmail.test(cleanEmail)) {
+      setError("Ingresa un correo electrónico válido.");
+      return;
+    }
+
+    // Evitar correos duplicados
+    const emailAlreadyExists = members.some(
+      (existingMember) =>
+        existingMember.email.trim().toLowerCase() === cleanEmail &&
+        existingMember.id !== member?.id
+    );
+
+    if (emailAlreadyExists) {
+      setError("Ya existe un integrante registrado con ese correo.");
+      return;
+    }
 
     onSave({
       name: cleanName,
@@ -68,6 +112,12 @@ export default function MemberForm({
             <X size={20} />
           </button>
         </div>
+
+        {error && (
+          <div className="form-error" role="alert">
+            {error}
+          </div>
+        )}
 
         <div className="form-group">
           <label htmlFor="member-name">Nombre completo</label>

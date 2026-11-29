@@ -20,18 +20,28 @@ import {
   initialMembers,
   type Task,
   type TaskStatus,
-  type TaskPriority,
   type TeamMember,
 } from "@/lib/tasks";
 
-import { initialProjects } from "@/lib/projects";
+import type { Project } from "@/lib/projects";
+
+import { getStoredProjects } from "@/lib/projects-storage";
 import { getStoredMembers } from "@/lib/team-storage";
+
+import {
+  getStoredTasks,
+  saveStoredTasks,
+} from "@/lib/tasks-storage";
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [tasksLoaded, setTasksLoaded] = useState(false);
 
   const [members, setMembers] = useState<TeamMember[]>(initialMembers);
   const [membersLoaded, setMembersLoaded] = useState(false);
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsLoaded, setProjectsLoaded] = useState(false);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -41,7 +51,7 @@ export default function TasksPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
-  // Cargar integrantes compartidos desde localStorage.
+  // Cargar integrantes guardados.
   useEffect(() => {
     const storedMembers = getStoredMembers();
 
@@ -49,24 +59,70 @@ export default function TasksPage() {
     setMembersLoaded(true);
   }, []);
 
-  // Solo mostrar proyectos que no estén archivados.
-  const activeProjects = initialProjects.filter(
-    (project) => !project.archived
-  );
+  // Cargar proyectos guardados.
+  useEffect(() => {
+    const storedProjects = getStoredProjects();
 
-  // Mostrar integrantes activos para asignaciones nuevas.
-  // Si editamos una tarea, conservamos su integrante actual,
-  // aunque esté inactivo.
-  const assignableMembers = members.filter(
-    (member) =>
-      member.status === "ACTIVE" ||
-      member.id === editingTask?.assignedUserId
-  );
+    setProjects(storedProjects);
+    setProjectsLoaded(true);
+  }, []);
 
-  // Filtrar tareas según los criterios seleccionados.
+  // Cargar tareas guardadas.
+  useEffect(() => {
+    const storedTasks = getStoredTasks();
+
+    setTasks(storedTasks);
+    setTasksLoaded(true);
+  }, []);
+
+  // Guardar tareas cuando cambien, después de cargarlas.
+  useEffect(() => {
+    if (!tasksLoaded) return;
+
+    saveStoredTasks(tasks);
+  }, [tasks, tasksLoaded]);
+
+  // Proyectos disponibles para crear tareas nuevas.
+  const activeProjects = useMemo(() => {
+    return projects.filter((project) => !project.archived);
+  }, [projects]);
+
+  // Al editar, conservar el proyecto actual aunque esté archivado.
+  const formProjects = useMemo(() => {
+    const availableProjects = [...activeProjects];
+
+    if (editingTask) {
+      const currentProject = projects.find(
+        (project) => project.id === editingTask.projectId
+      );
+
+      const alreadyIncluded = availableProjects.some(
+        (project) => project.id === editingTask.projectId
+      );
+
+      if (currentProject && !alreadyIncluded) {
+        availableProjects.push(currentProject);
+      }
+    }
+
+    return availableProjects;
+  }, [activeProjects, projects, editingTask]);
+
+  // Mostrar integrantes activos en nuevas asignaciones.
+  // Al editar, conservar también al responsable actual si está inactivo.
+  const assignableMembers = useMemo(() => {
+    return members.filter(
+      (member) =>
+        member.status === "ACTIVE" ||
+        member.id === editingTask?.assignedUserId
+    );
+  }, [members, editingTask]);
+
+  // Filtrar tareas.
+  // Las tareas de proyectos archivados también permanecen visibles.
   const filteredTasks = useMemo(() => {
     return tasks.filter((task) => {
-      const project = initialProjects.find(
+      const project = projects.find(
         (item) => item.id === task.projectId
       );
 
@@ -85,21 +141,23 @@ export default function TasksPage() {
         projectFilter === "ALL" ||
         task.projectId === Number(projectFilter);
 
-      const activeProjectMatch = activeProjects.some(
-        (item) => item.id === task.projectId
-      );
-
       return (
         searchMatch &&
         statusMatch &&
         priorityMatch &&
-        projectMatch &&
-        activeProjectMatch
+        projectMatch
       );
     });
-  }, [tasks, search, statusFilter, priorityFilter, projectFilter]);
+  }, [
+    tasks,
+    projects,
+    search,
+    statusFilter,
+    priorityFilter,
+    projectFilter,
+  ]);
 
-  // Calcular estadísticas.
+  // Estadísticas.
   const pendingTasks = tasks.filter(
     (task) => task.status === "PENDING"
   ).length;
@@ -112,14 +170,22 @@ export default function TasksPage() {
     (task) => task.status === "DONE"
   ).length;
 
+  // Comprobar que los datos necesarios ya se cargaron.
+  const dataLoaded =
+    tasksLoaded && membersLoaded && projectsLoaded;
+
   // Abrir formulario para crear una tarea.
   function handleNewTask() {
+    if (!dataLoaded || activeProjects.length === 0) return;
+
     setEditingTask(null);
     setShowForm(true);
   }
 
   // Abrir formulario para editar una tarea.
   function handleEditTask(task: Task) {
+    if (!dataLoaded) return;
+
     setEditingTask(task);
     setShowForm(true);
   }
@@ -147,7 +213,7 @@ export default function TasksPage() {
     setEditingTask(null);
   }
 
-  // Cambiar el estado directamente desde la tarjeta.
+  // Cambiar estado desde la tarjeta.
   function handleStatusChange(
     taskId: number,
     newStatus: TaskStatus
@@ -161,6 +227,7 @@ export default function TasksPage() {
     );
   }
 
+  // Cerrar formulario.
   function handleCancelForm() {
     setShowForm(false);
     setEditingTask(null);
@@ -269,9 +336,11 @@ export default function TasksPage() {
                 aria-label="Filtrar por proyecto"
               >
                 <option value="ALL">Todos los proyectos</option>
-                {activeProjects.map((project) => (
+
+                {projects.map((project) => (
                   <option key={project.id} value={project.id}>
                     {project.name}
+                    {project.archived ? " (Archivado)" : ""}
                   </option>
                 ))}
               </select>
@@ -281,6 +350,7 @@ export default function TasksPage() {
               type="button"
               className="primary-button"
               onClick={handleNewTask}
+              disabled={!dataLoaded || activeProjects.length === 0}
             >
               <Plus size={17} />
               Nueva tarea
@@ -290,15 +360,19 @@ export default function TasksPage() {
           {/* Listado de tareas */}
           <div className="tasks-grid">
             {filteredTasks.map((task) => {
-              const project = initialProjects.find(
+              const project = projects.find(
                 (item) => item.id === task.projectId
               );
+
+              const projectName = project
+                ? `${project.name}${project.archived ? " (Archivado)" : ""}`
+                : "Proyecto desconocido";
 
               return (
                 <TaskCard
                   key={task.id}
                   task={task}
-                  projectName={project?.name ?? "Proyecto desconocido"}
+                  projectName={projectName}
                   members={members}
                   onEdit={handleEditTask}
                   onStatusChange={handleStatusChange}
@@ -326,7 +400,7 @@ export default function TasksPage() {
             key={editingTask?.id ?? "new-task"}
             task={editingTask}
             members={assignableMembers}
-            projects={activeProjects.map((project) => ({
+            projects={formProjects.map((project) => ({
               id: project.id,
               name: project.name,
             }))}
