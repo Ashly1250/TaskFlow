@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Sidebar from "@/components/layout/Sidebar";
+import { toast } from "sonner";
 
 import {
   Search,
@@ -40,7 +41,6 @@ export default function Home() {
 
   // Cargar información y configuración después del montaje
   useEffect(() => {
-    // Cargar proyectos, tareas e integrantes
     setProjects(getStoredProjects());
     setTasks(getStoredTasks());
     setMembers(getStoredMembers());
@@ -76,16 +76,13 @@ export default function Home() {
       }
     };
 
-    // Cargar configuración guardada
     updateSettings();
 
-    // Escuchar cambios realizados desde Configuración
     window.addEventListener(
       "taskflow-settings-updated",
       updateSettings
     );
 
-    // Escuchar cambios realizados en otras pestañas
     window.addEventListener("storage", updateSettings);
 
     // Obtener fecha actual
@@ -218,13 +215,26 @@ export default function Home() {
           </div>
 
           <div className="topbar-actions">
-            <button className="icon-button" aria-label="Buscar">
+            {/* Buscar */}
+            <Link
+              href="/tasks"
+              className="icon-button"
+              aria-label="Buscar tareas"
+              title="Ir a mis tareas"
+            >
               <Search size={19} />
-            </button>
+            </Link>
 
+            {/* Notificaciones */}
             <button
               className="icon-button notification"
               aria-label="Notificaciones"
+              title="Notificaciones"
+              onClick={() => {
+                toast.info(
+                  "Las notificaciones estarán disponibles próximamente."
+                );
+              }}
             >
               <Bell size={19} />
               <span />
@@ -347,12 +357,14 @@ export default function Home() {
                             <small>{project.category}</small>
                           </div>
 
-                          <button
+                          <Link
+                            href="/projects"
                             className="more-button"
-                            aria-label="Más opciones"
+                            aria-label={`Ver proyectos: ${project.name}`}
+                            title="Ver proyectos"
                           >
                             <MoreHorizontal size={20} />
-                          </button>
+                          </Link>
                         </div>
 
                         <div className="progress-info">
@@ -406,12 +418,14 @@ export default function Home() {
                   <p>Actividades próximas según su fecha</p>
                 </div>
 
-                <button
+                <Link
+                  href="/tasks"
                   className="more-button"
-                  aria-label="Más opciones"
+                  aria-label="Ver todas las tareas"
+                  title="Ver tareas"
                 >
                   <MoreHorizontal size={20} />
-                </button>
+                </Link>
               </div>
 
               <div className="tasks-list">
